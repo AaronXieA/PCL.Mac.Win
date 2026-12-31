@@ -2,7 +2,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace Pcl.Windows.App;
+namespace Pcl.Windows.Backend;
 
 internal static class TokenVault
 {

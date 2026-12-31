@@ -1,5 +1,4 @@
-name: Windows build
-
+name: Electron Windows build
 on:
   push:
     branches: [main]
@@ -7,10 +6,8 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
   build:
     runs-on: windows-latest
@@ -19,29 +16,45 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - name: Build
-        run: dotnet build PCL.Windows.sln -c Release
-      - name: Test
-        run: dotnet run --project PCL.Windows.Tests -c Release --no-build
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: electron/package-lock.json
+      - name: Build and test core
+        run: |
+          dotnet build PCL.Windows.sln -c Release
+          dotnet run --project PCL.Windows.Tests -c Release --no-build
       - name: Generate Secrets.properties
         shell: pwsh
         env:
           CURSE_FORGE_API_KEY: ${{ secrets.CURSE_FORGE_API_KEY }}
         run: |
           if ($env:CURSE_FORGE_API_KEY) {
-            New-Item -ItemType Directory -Force PCL.Windows.App/Resources | Out-Null
-            "CURSE_FORGE_API_KEY=$env:CURSE_FORGE_API_KEY" | Set-Content -Encoding utf8 PCL.Windows.App/Resources/Secrets.properties
+            New-Item -ItemType Directory -Force PCL.Windows.Backend/Resources | Out-Null
+            "CURSE_FORGE_API_KEY=$env:CURSE_FORGE_API_KEY" | Set-Content -Encoding utf8 PCL.Windows.Backend/Resources/Secrets.properties
           }
-      - name: Publish
-        run: dotnet publish PCL.Windows.App -c Release -r win-x64 --self-contained true -o artifacts/win-x64
-      - name: Package
-        shell: pwsh
-        run: Compress-Archive -Path artifacts/win-x64/* -DestinationPath PCL.Windows-win-x64.zip
+      - name: Publish backend
+        run: dotnet publish PCL.Windows.Backend -c Release -r win-x64 --self-contained true -o artifacts/backend
+      - name: Install Electron dependencies
+        working-directory: electron
+        run: npm ci
+      - name: Test Electron
+        working-directory: electron
+        run: npm test
+      - name: Build installer
+        working-directory: electron
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npm run build
       - uses: actions/upload-artifact@v4
         with:
-          name: PCL.Windows-win-x64
-          path: PCL.Windows-win-x64.zip
-
+          name: PCL-Mac-Win-installer
+          path: |
+            electron/dist/*.exe
+            electron/dist/*.blockmap
+            electron/dist/latest.yml
+          if-no-files-found: error
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: build
@@ -51,7 +64,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: PCL.Windows-win-x64
+          name: PCL-Mac-Win-installer
+          path: release
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -59,4 +73,4 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           gh release view "$TAG" || gh release create "$TAG" --verify-tag --title "$TAG" --generate-notes
-          gh release upload "$TAG" PCL.Windows-win-x64.zip --clobber
+          gh release upload "$TAG" release/* --clobber

@@ -2,4 +2,7 @@
 **/obj/
 artifacts/
 
-PCL.Windows.App/Resources/Secrets.properties
+PCL.Windows.Backend/Resources/Secrets.properties
+
+node_modules/
+electron/dist/
