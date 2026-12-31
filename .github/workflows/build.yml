@@ -23,6 +23,15 @@ jobs:
         run: dotnet build PCL.Windows.sln -c Release
       - name: Test
         run: dotnet run --project PCL.Windows.Tests -c Release --no-build
+      - name: Generate Secrets.properties
+        shell: pwsh
+        env:
+          CURSE_FORGE_API_KEY: ${{ secrets.CURSE_FORGE_API_KEY }}
+        run: |
+          if ($env:CURSE_FORGE_API_KEY) {
+            New-Item -ItemType Directory -Force PCL.Windows.App/Resources | Out-Null
+            "CURSE_FORGE_API_KEY=$env:CURSE_FORGE_API_KEY" | Set-Content -Encoding utf8 PCL.Windows.App/Resources/Secrets.properties
+          }
       - name: Publish
         run: dotnet publish PCL.Windows.App -c Release -r win-x64 --self-contained true -o artifacts/win-x64
       - name: Package

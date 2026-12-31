@@ -29,6 +29,8 @@ string temp = Path.Combine(Path.GetTempPath(), "pcl-tests-" + Guid.NewGuid().ToS
 Directory.CreateDirectory(temp);
 try
 {
+    Check(LauncherUpdates.TryVersion("v0.2.0", out var releaseVersion) && releaseVersion > new Version(0, 1, 0), "Release version");
+    Check(!LauncherUpdates.TryVersion("vbad", out _), "Invalid release version");
     Check(GameLauncher.OfflinePlayer("Notch").Id == "b50ad385829d3141a2167e7d7539ba7f", "Offline UUID");
     Throws<ArgumentException>(() => GameLauncher.OfflinePlayer("a"));
     foreach (string name in new[] { "..", "CON", "aux.txt", "a/b", "bad:", "trailing.", " leading" })

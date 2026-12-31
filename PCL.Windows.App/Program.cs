@@ -38,12 +38,30 @@ internal sealed class LauncherWindow : Window
     private DateTime microsoftAuthenticatedAt;
     private readonly StackPanel content = new() { Margin = new Thickness(24) };
     private readonly TextBlock status = new() { Text = "就绪", Margin = new Thickness(12, 7, 12, 7), TextWrapping = TextWrapping.Wrap };
-    private readonly StackPanel nav = new() { Width = 170, Background = Brush("#E8F3FF") };
+    private readonly StackPanel nav = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+    private readonly StackPanel launchSidebar = new() { Width = 285, Background = Brushes.White, Margin = new Thickness(0) };
+    private readonly Dictionary<string, Button> tabs = new();
     private readonly CancellationTokenSource lifetime = new();
     private CancellationTokenSource? operation;
     private string page = "启动";
     private readonly string tokenPath;
     private IReadOnlyList<GameVersion> versions = Array.Empty<GameVersion>();
+    private static readonly ControlTemplate TabTemplate = (ControlTemplate)System.Windows.Markup.XamlReader.Parse("""
+        <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="Button">
+          <Border x:Name="pill" Background="{TemplateBinding Background}" CornerRadius="14">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="pill" Property="Opacity" Value="0.8"/>
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+              <Setter TargetName="pill" Property="Opacity" Value="0.6"/>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+        """);
     private static SolidColorBrush Brush(string color) => (SolidColorBrush)new BrushConverter().ConvertFromString(color)!;
 
     public LauncherWindow()
@@ -65,38 +83,71 @@ internal sealed class LauncherWindow : Window
         Width = 1080; Height = 690; MinWidth = 780; MinHeight = 500;
         Background = Brush("#F6FAFF");
         var dock = new DockPanel();
+        var title = new Grid { Height = 48, Background = Brush("#1370F3") };
+        title.Children.Add(new TextBlock { Text = "PCL  WIN", Foreground = Brushes.White, FontSize = 20,
+            FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(18, 0, 0, 0) });
+        title.Children.Add(nav);
+        DockPanel.SetDock(title, Dock.Top); dock.Children.Add(title);
         var bottom = new DockPanel { Background = Brush("#DDEBFA") };
         var cancel = new Button { Content = "取消任务", Margin = new Thickness(4), Padding = new Thickness(10, 3, 10, 3) };
         cancel.Click += (_, _) => operation?.Cancel();
         DockPanel.SetDock(cancel, Dock.Right);
         bottom.Children.Add(cancel); bottom.Children.Add(status);
         DockPanel.SetDock(bottom, Dock.Bottom); dock.Children.Add(bottom);
-        DockPanel.SetDock(nav, Dock.Left); dock.Children.Add(nav);
+        DockPanel.SetDock(launchSidebar, Dock.Left); dock.Children.Add(launchSidebar);
         var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = content };
         dock.Children.Add(scroll); Content = dock;
         Closed += (_, _) => { lifetime.Cancel(); operation?.Cancel(); http.Dispose(); };
         ShowPage("启动");
+        Loaded += async (_, _) => await CheckUpdates(false);
+    }
+
+    private async Task CheckUpdates(bool manual)
+    {
+        try
+        {
+            var updater = new LauncherUpdates(http);
+            var current = typeof(Program).Assembly.GetName().Version ?? new Version(0, 2, 0);
+            var release = await updater.CheckAsync(current, lifetime.Token);
+            if (release is null)
+            {
+                if (manual) MessageBox.Show(this, "当前已是最新版本。", "检查更新");
+                return;
+            }
+            if (MessageBox.Show(this, $"发现 {release.Tag}。下载并安装后启动器将重新启动。\n\n{release.Notes}",
+                "启动器更新", MessageBoxButton.YesNo, MessageBoxImage.Information) != MessageBoxResult.Yes) return;
+            Run(async ct =>
+            {
+                string stage = await updater.StageAsync(release, Path.Combine(store.DataDirectory, "Updates"), ct);
+                UpdateInstaller.Start(stage);
+                Application.Current.Shutdown();
+            });
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception e) { if (manual) Error(e); }
     }
 
     private void ShowPage(string destination)
     {
         page = destination;
-        nav.Children.Clear(); content.Children.Clear();
-        nav.Children.Add(new TextBlock { Text = "PCL Windows", FontSize = 23, FontWeight = FontWeights.Bold,
-            Foreground = Brush("#1266B8"), Margin = new Thickness(12, 22, 5, 20) });
-        foreach (string item in new[] { "启动", "下载", "资源", "联机", "设置", "任务", "关于" })
+        nav.Children.Clear(); tabs.Clear(); content.Children.Clear(); launchSidebar.Children.Clear();
+        launchSidebar.Visibility = page == "启动" ? Visibility.Visible : Visibility.Collapsed;
+        foreach (string item in new[] { "启动", "下载", "联机", "设置", "更多" })
         {
-            var button = new Button { Content = item, HorizontalContentAlignment = HorizontalAlignment.Left,
-                Padding = new Thickness(16, 9, 10, 9), Margin = new Thickness(8, 3, 8, 3),
-                Background = Brush(item == page ? "#B9DAFF" : "#E8F3FF"), BorderThickness = new Thickness(0) };
-            button.Click += (_, _) => ShowPage(item);
-            nav.Children.Add(button);
+            bool selected = item == page || item == "下载" && page == "资源" || item == "更多" && page is "关于" or "任务";
+            var button = new Button { Content = item, Template = TabTemplate, Width = 78, Height = 28,
+                Margin = new Thickness(4, 0, 4, 0), Foreground = selected ? Brush("#0B5BCB") : Brushes.White,
+                Background = selected ? Brushes.White : Brush("#1370F3"), BorderThickness = new Thickness(0) };
+            button.Click += (_, _) => ShowPage(item == "更多" ? "关于" : item);
+            nav.Children.Add(button); tabs[item] = button;
         }
-        Heading(page);
+        if (page != "启动") Heading(page);
         switch (page)
         {
             case "启动": LaunchPage(); break;
-            case "下载": DownloadPage(); break;
+            case "下载":
+                Button("资源下载", () => ShowPage("资源"));
+                DownloadPage(); break;
             case "资源": ResourcePage(); break;
             case "联机": MultiplayerPage(); break;
             case "设置": SettingsPage(); break;
@@ -105,7 +156,7 @@ internal sealed class LauncherWindow : Window
                 Text("日志目录：" + Path.Combine(store.DataDirectory, "Logs"));
                 Button("打开日志目录", () => OpenDirectory(Path.Combine(store.DataDirectory, "Logs")));
                 break;
-            case "关于": AboutPage(); break;
+            case "关于": AboutPage(); Button("检查启动器更新", () => _ = CheckUpdates(true)); Button("任务列表", () => ShowPage("任务")); break;
         }
     }
 
@@ -148,11 +199,11 @@ internal sealed class LauncherWindow : Window
         if (operation is not null) { status.Text = "已有任务正在运行。"; return; }
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         operation = cts;
-        nav.IsEnabled = false; content.IsEnabled = false;
+        nav.IsEnabled = false; content.IsEnabled = false; launchSidebar.IsEnabled = false;
         try { status.Text = "正在处理…"; await action(cts.Token); if (status.Text == "正在处理…") status.Text = "完成"; }
         catch (OperationCanceledException) { status.Text = "任务已取消"; }
         catch (Exception e) { Error(e); }
-        finally { operation = null; nav.IsEnabled = true; content.IsEnabled = true; }
+        finally { operation = null; nav.IsEnabled = true; content.IsEnabled = true; launchSidebar.IsEnabled = true; }
     }
     private IProgress<string> Progress() => new Progress<string>(s => status.Text = s);
     private void Save() => store.Save(settings);
@@ -166,25 +217,57 @@ internal sealed class LauncherWindow : Window
     private void LaunchPage()
     {
         var instances = MinecraftService.Instances(settings.GameRoot);
-        if (instances.Count == 0) { Text("还没有游戏实例。请在下载页面安装游戏。"); Button("前往下载", () => ShowPage("下载")); return; }
-        var box = Combo("游戏实例", instances, nameof(GameInstance.Name));
-        var selected = instances.FirstOrDefault(i => i.Name == settings.SelectedInstance);
-        if (selected is not null) box.SelectedItem = selected;
-        Button("启动游戏", () =>
+        var selected = instances.FirstOrDefault(i => i.Name == settings.SelectedInstance) ?? instances.FirstOrDefault();
+        var panel = new DockPanel { LastChildFill = true, Margin = new Thickness(20, 0, 20, 20) };
+        launchSidebar.Children.Add(panel);
+        var bottom = new StackPanel();
+        DockPanel.SetDock(bottom, Dock.Bottom); panel.Children.Add(bottom);
+        Button SidebarButton(string label, Action action, bool highlight = false)
         {
-            if (box.SelectedItem is not GameInstance instance) return;
-            settings.SelectedInstance = instance.Name; Save();
+            var b = new Button { Content = label, Height = highlight ? 50 : 34, Margin = new Thickness(0, 5, 0, 5),
+                Foreground = Brush(highlight ? "#0B5BCB" : "#343D4A"), Background = Brushes.White,
+                BorderBrush = Brush(highlight ? "#0B5BCB" : "#87919E"), BorderThickness = new Thickness(1) };
+            b.Click += (_, _) => Guard(action); bottom.Children.Add(b); return b;
+        }
+        SidebarButton(selected is null ? "下载游戏" : "启动游戏 · " + selected.Name, () =>
+        {
+            if (selected is null) { ShowPage("下载"); return; }
+            settings.SelectedInstance = selected.Name; Save();
             Run(async ct =>
             {
                 Player? player = await GetPlayer(ct);
                 if (player is null) return;
-                var process = GameLauncher.Start(settings, instance, player, Path.Combine(store.DataDirectory, "Logs"),
+                var process = GameLauncher.Start(settings, selected, player, Path.Combine(store.DataDirectory, "Logs"),
                     agent: await PrepareAgent(ct));
                 status.Text = $"游戏已启动，进程 {process.Id}";
             });
+        }, true);
+        SidebarButton("实例选择", () =>
+        {
+            if (instances.Count == 0) { ShowPage("下载"); return; }
+            var choices = new ComboBox { ItemsSource = instances, DisplayMemberPath = nameof(GameInstance.Name),
+                SelectedItem = selected, Margin = new Thickness(14), Padding = new Thickness(6) };
+            var ok = new Button { Content = "选择实例", Margin = new Thickness(14), Padding = new Thickness(8) };
+            var box = new StackPanel(); box.Children.Add(choices); box.Children.Add(ok);
+            var dialog = new Window { Owner = this, Title = "实例选择", Width = 370, Height = 155,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = box };
+            ok.Click += (_, _) => dialog.DialogResult = true;
+            if (dialog.ShowDialog() == true && choices.SelectedItem is GameInstance instance)
+            { settings.SelectedInstance = instance.Name; Save(); ShowPage("启动"); }
         });
-        Button("实例资源管理", () => { if (box.SelectedItem is GameInstance i) { settings.SelectedInstance = i.Name; Save(); ShowPage("资源"); } });
-        Button("打开实例目录", () => { if (box.SelectedItem is GameInstance i) OpenDirectory(i.Directory); });
+        SidebarButton("实例设置", () => { if (selected is not null) { settings.SelectedInstance = selected.Name; Save(); ShowPage("资源"); } else ShowPage("下载"); });
+        var account = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+        var avatar = new Border { Width = 64, Height = 64, Background = Brush("#96C0F9"), CornerRadius = new CornerRadius(5),
+            Child = new TextBlock { Text = "▣", FontSize = 38, Foreground = Brush("#0B5BCB"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+        account.Children.Add(avatar);
+        account.Children.Add(new TextBlock { Text = settings.AccountMode == "微软" ? settings.MicrosoftProfileName ?? "微软账号" :
+            settings.AccountMode == "第三方" ? LoadYgg()?.Profile.Name ?? "第三方账号" : settings.PlayerName,
+            FontSize = 16, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 12, 0, 3) });
+        account.Children.Add(new TextBlock { Text = settings.AccountMode + "账号 · 点击切换", FontSize = 12,
+            Foreground = Brush("#737373"), HorizontalAlignment = HorizontalAlignment.Center });
+        account.Cursor = System.Windows.Input.Cursors.Hand;
+        account.MouseLeftButtonUp += (_, _) => ShowPage("设置");
+        panel.Children.Add(account);
     }
 
     private async Task<Player?> GetPlayer(CancellationToken ct)
@@ -209,7 +292,7 @@ internal sealed class LauncherWindow : Window
             var session = await login.RefreshAsync(refresh, ct);
             TokenVault.Save(tokenPath, session.RefreshToken);
             microsoftAuthenticatedAt = DateTime.UtcNow;
-            return microsoftPlayer = session.Player;
+        return microsoftPlayer = session.Player;
         }
         throw new InvalidOperationException("请先登录微软账号。");
     }
@@ -483,7 +566,16 @@ internal sealed class LauncherWindow : Window
         });
     }
 
-    private string CurseKey() => TokenVault.Load(Path.Combine(store.DataDirectory, "curseforge.dat")) ?? "";
+    private string CurseKey()
+    {
+        string? env = Environment.GetEnvironmentVariable("PCLMAC_CURSE_FORGE_API_KEY");
+        if (!string.IsNullOrWhiteSpace(env)) return env.Trim();
+        string file = Path.Combine(AppContext.BaseDirectory, "Resources", "Secrets.properties");
+        if (!File.Exists(file)) return "";
+        return File.ReadLines(file).Select(line => line.Split('=', 2))
+            .Where(parts => parts.Length == 2 && parts[0].Trim() == "CURSE_FORGE_API_KEY")
+            .Select(parts => parts[1].Trim()).FirstOrDefault() ?? "";
+    }
 
     private async Task<Player> RequireMicrosoft(CancellationToken ct)
     {
@@ -493,7 +585,7 @@ internal sealed class LauncherWindow : Window
         var session = await login.RefreshAsync(refresh, ct);
         TokenVault.Save(tokenPath, session.RefreshToken);
         microsoftAuthenticatedAt = DateTime.UtcNow;
-            return microsoftPlayer = session.Player;
+        return microsoftPlayer = session.Player;
     }
 
     private void ProfilePage()
@@ -578,22 +670,6 @@ internal sealed class LauncherWindow : Window
             GameLauncher.OfflinePlayer(player.Text);
             settings.GameRoot = Path.GetFullPath(root.Text); settings.JavaPath = java.Text.Trim();
             settings.MemoryMb = mb; settings.PlayerName = player.Text; settings.AccountMode = mode.SelectedItem?.ToString() ?? "离线"; Save(); status.Text = "设置已保存";
-        });
-        Heading("CurseForge");
-        Text("使用自己的 CurseForge for Studios API 密钥启用资源搜索。");
-        var curseKey = new PasswordBox { Padding = new Thickness(6), Margin = new Thickness(0, 0, 0, 5) };
-        content.Children.Add(curseKey);
-        Button("保存 API 密钥", () =>
-        {
-            if (string.IsNullOrWhiteSpace(curseKey.Password)) throw new ArgumentException("请输入 API 密钥。");
-            TokenVault.Save(Path.Combine(store.DataDirectory, "curseforge.dat"), curseKey.Password.Trim());
-            curseKey.Clear(); status.Text = "密钥已加密保存";
-        });
-        Button("删除 API 密钥", () =>
-        {
-            string path = Path.Combine(store.DataDirectory, "curseforge.dat");
-            if (File.Exists(path)) File.Delete(path);
-            status.Text = "密钥已删除";
         });
         Heading("微软账号");
         Text(File.Exists(tokenPath) ? "已保存微软账号：" + settings.MicrosoftProfileName : "当前未登录微软账号。");

@@ -11,7 +11,7 @@ Windows x64 可使用发布目录中的 `PCL.Windows.exe`。自包含版本可�
 3. 在「下载」中刷新游戏版本，选择加载器并安装。Forge 和 NeoForge 需要先选择 Java，随后获取并选择加载器版本。
 4. 在「启动」中选择实例并启动。游戏日志保存在本机应用数据目录的 `Logs` 下。
 
-默认数据目录为 `%LOCALAPPDATA%\PCL-Community`。游戏根目录可在设置中修改。微软刷新令牌、第三方令牌和 CurseForge 密钥使用 Windows DPAPI 保护，绑定当前 Windows 用户。第三方账号密码仅用于登录请求，不会保存。
+默认数据目录为 `%LOCALAPPDATA%\PCL-Community`。游戏根目录可在设置中修改。微软刷新令牌和第三方令牌使用 Windows DPAPI 保护，绑定当前 Windows 用户。第三方账号密码仅用于登录请求，不会保存。
 
 ## 已实现
 
@@ -20,7 +20,7 @@ Windows x64 可使用发布目录中的 `PCL.Windows.exe`。自包含版本可�
 - 微软设备码登录、离线账号、HTTPS Yggdrasil 账号和 Authlib Injector
 - 微软账号皮肤上传、披风启用及隐藏
 - Modrinth 和 CurseForge 搜索、兼容版本筛选、资源安装、停用及恢复
-- 模组批量更新与备份撤回，CurseForge 功能需要用户提供 API 密钥
+- 模组批量更新与备份撤回，CurseForge 功能需要 API 密钥
 - Modrinth 与 CurseForge 整合包导入及导出，以及资源 ZIP 导出
 - 服务器地址直连、任务取消、游戏日志
 
@@ -58,3 +58,9 @@ dotnet run --project PCL.Windows.Tests -- --online
 - [Cylorine Studio / PCL.Mac.Refactor](https://github.com/CylorineStudio/PCL.Mac.Refactor)
 
 Minecraft 和相关商标属于其各自权利人。本项目与 Mojang、Microsoft、Modrinth、CurseForge 无官方关联。
+
+## CurseForge 密钥与更新
+
+密钥加载顺序与 PCL.Mac XE 一致，优先读取环境变量 `PCLMAC_CURSE_FORGE_API_KEY`，其次读取程序目录下的 `Resources/Secrets.properties` 中的 `CURSE_FORGE_API_KEY`。Actions 可通过仓库 Secret `CURSE_FORGE_API_KEY` 生成该文件。发布包中的文件可被用户读取，请仅使用允许分发的密钥。
+
+启动时检查本仓库最新 GitHub Release，也可在「更多」中手动检查。更新需要名为 `PCL.Windows-win-x64.zip` 的发布包及 GitHub 提供的 SHA-256 摘要。确认后下载、校验并重启更新。需要对程序目录具有写入权限。更新日志保存在本机应用数据目录的 Updates 下。
