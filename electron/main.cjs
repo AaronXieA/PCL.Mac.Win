@@ -1,4 +1,5 @@
-const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, nativeImage } = require('electron');
+const fs = require('node:fs/promises');
 const { spawn } = require('node:child_process');
 const path = require('node:path');
 const readline = require('node:readline');
@@ -74,6 +75,31 @@ ipcMain.handle('choose-file', async (event, kind) => {
   if (result.canceled || !file) return null;
   selectedFiles.add(file); return file;
 });
+const backgroundPath = () => path.join(app.getPath('userData'), 'wallpaper.png');
+ipcMain.handle('get-background', async event => {
+  trusted(event);
+  try { return 'data:image/png;base64,' + (await fs.readFile(backgroundPath())).toString('base64'); }
+  catch (error) { if (error.code === 'ENOENT') return null; throw error; }
+});
+ipcMain.handle('choose-background', async event => {
+  trusted(event);
+  const choice = await dialog.showOpenDialog(window, { properties: ['openFile'],
+    filters: [{ name: '图片', extensions: ['png','jpg','jpeg','webp','bmp'] }] });
+  if (choice.canceled || !choice.filePaths[0]) return false;
+  const file = choice.filePaths[0];
+  if ((await fs.stat(file)).size > 20 * 1024 * 1024) throw new Error('图片不能超过 20 MB');
+  let image = nativeImage.createFromPath(file);
+  if (image.isEmpty()) throw new Error('无法读取图片');
+  const size = image.getSize();
+  if (size.width > 4096 || size.height > 4096) image = image.resize({
+    ...(size.width >= size.height ? { width: 4096 } : { height: 4096 }), quality: 'good' });
+  await fs.mkdir(app.getPath('userData'), { recursive: true });
+  await fs.writeFile(backgroundPath(), image.toPNG());
+  return true;
+});
+ipcMain.handle('clear-background', async event => {
+  trusted(event); await fs.rm(backgroundPath(), { force: true });
+});
 ipcMain.handle('cancel', event => {
   trusted(event);
   for (const job of jobs) if (!job.stdin.destroyed && !job.stdin.writableEnded) job.stdin.write('cancel\n');
@@ -94,7 +120,10 @@ ipcMain.handle('check-updates', async event => {
 ipcMain.handle('update-install', event => { trusted(event); if (updateReady) autoUpdater.quitAndInstall(); });
 function createWindow() {
   window = new BrowserWindow({ width: 1080, height: 690, minWidth: 800, minHeight: 520, backgroundColor: '#c0def5',
-    title: 'PCL.Mac.Win', webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true,
+    title: 'PCL.Mac.Win',
+    ...(process.platform === 'win32' ? { titleBarStyle: 'hidden',
+      titleBarOverlay: { color: '#1370f3', symbolColor: '#ffffff', height: 48 } } : {}),
+    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true,
       nodeIntegration: false, sandbox: true } });
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', e => e.preventDefault());

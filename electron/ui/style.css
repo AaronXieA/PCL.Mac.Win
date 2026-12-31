@@ -1,34 +1,115 @@
 * { box-sizing: border-box }
-:root { font-family: "Segoe UI", "Microsoft YaHei UI", sans-serif; color: #343d4a; font-size: 14px; }
-body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: #c0def5; }
-header { height: 48px; flex: none; background: #1370f3; display: flex; align-items: center; justify-content: center; position: relative; color: white; }
-header strong { position: absolute; left: 20px; font-size: 20px; letter-spacing: 1px; }
-header small { font-size: 11px; background: white; color: #0b5bcb; padding: 2px 5px; border-radius: 5px; }
-nav { display: flex; gap: 8px; }
-button { cursor: pointer; font: inherit; color: #343d4a; background: white; border: 1px solid #87919e; border-radius: 5px; padding: 7px 14px; }
-button:hover { border-color: #1370f3; color: #0b5bcb; background: #eaf2fe; }
-button:disabled { opacity: .5; cursor: default; }
-nav button { width: 78px; height: 28px; border: none; border-radius: 18px; padding: 0; background: transparent; color: white; }
-nav button:hover { background: #4890f5; color: white; }
-nav button.active { background: white; color: #0b5bcb; box-shadow: 0 1px 3px #0002; }
-main { display: flex; flex: 1; min-height: 0; }
-aside { width: 285px; flex: none; background: #fff; box-shadow: 1px 0 5px #0002; padding: 21px; display: flex; flex-direction: column; }
-aside[hidden] { display: none; }
-.account { margin: auto; text-align: center; cursor: pointer; }
-.avatar { width: 64px; height: 64px; background: #96c0f9; border-radius: 6px; margin: 0 auto 12px; display: grid; place-items: center; font-size: 34px; color: #0b5bcb; }
-.account small, .muted { color: #737373; }
-.launch-actions { display: grid; gap: 10px; }
-.primary { border-color: #0b5bcb; color: #0b5bcb; }
-.launch-actions .primary { height: 50px; }
-section { flex: 1; overflow: auto; padding: 24px; background: #e0eafd; }
-h1 { font-size: 24px; color: #0b5bcb; margin: 0 0 16px; font-weight: 600; }
-h2 { font-size: 17px; margin: 0 0 12px; }
-.card { background: #fff; border-radius: 9px; padding: 18px; margin-bottom: 14px; box-shadow: 0 2px 7px #0002; }
-.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
-label { display: block; margin: 10px 0 5px; }
-input, select { font: inherit; color: inherit; padding: 7px 9px; border: 1px solid #a6a6a6; border-radius: 4px; background: white; max-width: 100%; }
-input:not([type=checkbox]), select { width: 100%; }
-footer { background: #eaf2fe; display: flex; justify-content: space-between; align-items: center; padding: 5px 12px; min-height: 38px; }
-footer button { padding: 4px 10px; }
-dialog { border: 0; border-radius: 10px; box-shadow: 0 8px 36px #0004; min-width: 340px; max-width: 650px; }
-dialog::backdrop { background: #0005; }
+:root {
+  font-family: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif;
+  color: #343d4a; font-size: 14px;
+  --blue: #1370f3; --dark-blue: #0b5bcb; --light-blue: #4890f5;
+  --muted: #737e8c; --surface: #fff; --tint: #eaf2fe;
+}
+body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: #c0def5; overflow: hidden }
+header { height: 48px; flex: none; background: var(--blue); display: flex; align-items: center; justify-content: center; position: relative; color: white; -webkit-app-region: drag; user-select: none }
+.brand { position: absolute; left: 18px; display: flex; align-items: center; gap: 6px; pointer-events: none }
+.brand .logo { width: 43px; height: 19px }
+.brand small { font-size: 10px; line-height: 17px; background: white; color: var(--dark-blue); padding: 0 5px; border-radius: 4px; font-weight: 600 }
+.icon { display: inline-block; width: 20px; height: 20px; flex: none; background: currentColor; mask: var(--icon) center / contain no-repeat; -webkit-mask: var(--icon) center / contain no-repeat }
+nav { display: flex; gap: 8px; -webkit-app-region: no-drag }
+button { cursor: pointer; font: inherit; color: inherit; background: transparent; border: 1.2px solid #87919e; border-radius: 4px; padding: 6px 14px; transition: background .16s, color .16s, border-color .16s, transform .12s; }
+button:hover { border-color: var(--blue); color: var(--dark-blue); background: var(--tint) }
+button:active { transform: scale(.98) }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--light-blue); outline-offset: 2px }
+button:disabled { opacity: .5; cursor: default }
+nav button { display: flex; align-items: center; justify-content: center; gap: 7px; width: 78px; height: 27px; border: 0; border-radius: 14px; padding: 0; color: white }
+nav .icon { width: 16px; height: 16px }
+nav button:hover { background: #ffffff40; color: white }
+nav button.active { background: white; color: var(--dark-blue); box-shadow: 0 1px 3px #0002 }
+main { display: flex; flex: 1; min-height: 0 }
+aside { width: 150px; flex: none; background: var(--surface); box-shadow: 1px 0 5px #0002; display: flex; flex-direction: column; position: relative; z-index: 1; overflow: auto }
+aside.launch { width: 285px; padding: 21px }
+aside.settings, aside.more { width: 140px }
+aside[hidden] { display: none }
+.group-label { font-size: 12px; color: #86909d; padding: 10px 13px 4px }
+.group-label:not(:first-child) { padding-top: 20px }
+.side-item { border: 0; border-radius: 0; height: 32px; flex: none; padding: 0 8px 0 9px; display: flex; align-items: center; gap: 11px; text-align: left; position: relative; white-space: nowrap }
+.side-item .icon { width: 20px; height: 20px }
+.side-item::before { content: ""; width: 4px; height: 24px; border-radius: 0 2px 2px 0; position: absolute; left: 0; background: transparent }
+.side-item.active { color: var(--blue) }
+.side-item.active::before { background: var(--blue) }
+.side-item:hover { background: #0b5bcb1a; color: var(--dark-blue) }
+.account { margin: auto 0; text-align: center; cursor: pointer; border: 0; padding: 4px; position: relative; display: flex; align-items: center; flex-direction: column; gap: 5px; font-size: 16px }
+.account:hover { background: transparent }
+.avatar { width: 64px; height: 64px; margin-bottom: 10px; image-rendering: pixelated; object-fit: contain }
+.account small { color: var(--muted); font-size: 12px }
+.account-tools { display: flex; gap: 8px; opacity: 0; transition: opacity .18s; position: absolute; top: calc(100% + 8px) }
+.account:hover .account-tools, .account:focus-within .account-tools { opacity: 1 }
+.account-tools button { padding: 4px; border: 0; color: var(--blue) }
+.account-tools .icon { width: 18px; height: 18px }
+.launch-actions { display: grid; gap: 11px; margin-top: auto }
+.launch-actions .row { margin: 0; gap: 11px; flex-wrap: nowrap }
+.launch-actions .row button { flex: 1; padding: 0 4px; height: 32px }
+.primary { color: var(--dark-blue); border-color: var(--dark-blue) }
+.launch-actions > button { height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px }
+.launch-actions > button small { font-size: 11px; color: var(--muted) }
+section { flex: 1; min-width: 0; overflow: auto; padding: 24px; background: #c0def5; }
+section:empty { padding: 0 }
+h1 { font-size: 20px; font-weight: 600; margin: 0 0 16px }
+h2 { font-size: 14px; font-weight: 600; margin: 0 0 12px }
+.card { background: var(--surface); border-radius: 5px; padding: 12px 18px 18px; margin: 0 0 20px; box-shadow: 0 2px 7px #0002; animation: enter .2s ease-out both }
+.card:hover { box-shadow: 0 2px 8px #0b5bcb55 }
+.card > h2 { margin: 0 0 12px; padding: 0; line-height: 16px }
+.card.foldable { padding: 0 18px 14px }
+.card.foldable > h2 { margin: 0 -6px; }
+.card.foldable > h2 button { display: flex; align-items: center; justify-content: space-between; width: 100%; border: 0; padding: 12px 6px; text-align: left; font-weight: 600 }
+.card.foldable > h2 button::after { content: ""; width: 8px; height: 8px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); margin-right: 4px; transition: transform .2s }
+.card.foldable.open > h2 button::after { transform: rotate(225deg) }
+.card.foldable:not(.open) { padding-bottom: 0 }
+.card.foldable:not(.open) > :not(h2) { display: none }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 8px 0 }
+label { display: flex; align-items: center; gap: 14px; margin: 8px 0; min-height: 32px; padding: 0 6px }
+label > input:not([type=checkbox]), label > select { margin-left: auto; width: min(65%, 420px) }
+input, select { font: inherit; color: inherit; padding: 6px 9px; border: 1px solid #a6aeb9; border-radius: 4px; background: white; max-width: 100% }
+input[type=checkbox] { accent-color: var(--blue) }
+.list-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 42px; padding: 4px 8px; border: 0; text-align: left }
+.list-item img { width: 28px; height: 28px; object-fit: contain; image-rendering: pixelated }
+.list-item small { display: block; color: var(--muted); margin-top: 2px }
+.muted, .account small { color: var(--muted) }
+footer { display: none; background: var(--tint); justify-content: space-between; align-items: center; padding: 5px 12px; min-height: 38px }
+body.busy footer { display: flex }
+footer button { padding: 4px 10px }
+dialog { border: 0; border-radius: 6px; color: inherit; box-shadow: 0 8px 36px #0004; min-width: 340px; max-width: min(650px, 90vw); padding: 22px }
+dialog h2 { font-size: 16px }
+dialog p { white-space: pre-line }
+dialog::backdrop { background: #0005 }
+@keyframes enter { from { opacity: 0; transform: translateY(-10px) } to { opacity: 1; transform: translateY(0) } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important } }
+@media (max-width: 850px) { .brand { left: 9px } nav { gap: 4px } nav button { width: 70px } }
+nav[hidden], #subnav[hidden] { display: none }
+header.subpage { justify-content: flex-start }
+header.subpage .brand { display: none }
+#subnav { display: flex; align-items: center; gap: 12px; padding-left: 14px; font-size: 16px; -webkit-app-region: no-drag }
+.back-button { border: 0; padding: 5px; color: white; display: grid; place-items: center }
+.back-button:hover { color: white; background: #ffffff30 }
+.account { margin: auto 0; }
+.launch-actions { margin-top: 0 }
+.account:focus-visible { outline: 2px solid var(--light-blue); border-radius: 4px }
+.search-box { display: flex; align-items: center; background: white; border: 1px solid #a6aeb9; border-radius: 5px; margin-bottom: 20px; overflow: hidden }
+.search-box input { flex: 1; border: 0; padding: 10px 12px; outline: none }
+.search-submit { display: grid; place-items: center; border: 0; border-radius: 0; padding: 8px 12px; color: var(--dark-blue) }
+.search-submit .icon, .list-item > .icon { width: 20px; height: 20px }
+.profile-row { display: flex; align-items: center; gap: 12px; padding: 6px; min-height: 46px }
+.profile-row img { width: 32px; height: 32px; border-radius: 4px; object-fit: contain }
+.profile-row small { color: var(--muted); flex: 1 }
+.profile-row button { padding: 4px 9px }
+#wallpaper { position: fixed; inset: 48px 0 0; background-color: #c0def5; background-position: center; background-repeat: no-repeat; pointer-events: none }
+#wallpaper[hidden] { display: none }
+#wallpaper.fit::before { background-size: cover }
+#wallpaper.tile::before { background-position: left top; background-repeat: repeat }
+#wallpaper.center::before { background-size: auto }
+#wallpaper::after { content: ""; position: absolute; inset: 0; background: #e0eafd4d; }
+main { position: relative; z-index: 1 }
+body.custom-background section { background: transparent }
+body.custom-background .card { background: #eaf2fe }
+
+#wallpaper::before { content: ""; position: absolute; inset: 0; background-image: var(--wall-image); background-position: center; background-repeat: no-repeat; opacity: var(--wall-opacity, 1) }
+.config-line { display: flex; align-items: center; gap: 10px; padding: 4px 6px; min-height: 40px }
+.config-line > span { margin-right: auto }
+.config-line small { color: var(--muted) }
+.tip { padding: 12px 16px; border-radius: 5px; background: var(--tint); color: var(--dark-blue); margin-bottom: 20px }

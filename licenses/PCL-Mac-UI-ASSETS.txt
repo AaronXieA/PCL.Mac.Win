@@ -1,0 +1,8 @@
+PCL.Mac XE UI icons and profile images
+
+Source: https://github.com/AaronXieA/PCL.Mac-XE
+Source directories: PCL.Mac/Assets.xcassets/Icons and PCL.Mac/Assets.xcassets/Avatars
+Copyright (c) 2026 CylorineStudio
+Licensed under the MIT License. See PCL-Mac-Core-LICENSE.txt.
+
+The Steve head illustration was created for this Windows frontend.
