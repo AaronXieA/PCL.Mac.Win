@@ -9,7 +9,9 @@ test('UI icon masks match their bundled source assets', () => {
   const masks = [...css.matchAll(/\.(\w+) \{ --icon: url\("data:image\/svg\+xml;base64,([^"]+)"\); \}/g)];
   assert.ok(masks.length > 20);
   for (const [, name, data] of masks) {
-    assert.deepEqual(Buffer.from(data, 'base64'), fs.readFileSync(path.join(root, 'assets', name + '.svg')));
+    const normalize = text => text.replace(/\r\n/g, '\n');
+    assert.equal(normalize(Buffer.from(data, 'base64').toString('utf8')),
+      normalize(fs.readFileSync(path.join(root, 'assets', name + '.svg'), 'utf8')), name);
   }
 });
 test('UI image references are bundled', () => {
